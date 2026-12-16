@@ -1,0 +1,20 @@
+{
+  "name": "liith",
+  "version": "1.0.0",
+  "description": "LIITH interactive generative artwork",
+  "private": true,
+  "scripts": {
+    "dev": "cd site && python3 -m http.server 8080",
+    "build": "echo 'Static site - no build required'"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^1.3.1"
+  },
+  "keywords": [
+    "generative-art",
+    "threejs",
+    "cellular-automata"
+  ],
+  "author": "",
+  "license": "SEE LICENSE IN site/LICENSE"
+}
