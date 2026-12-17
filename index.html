@@ -73,6 +73,26 @@
         font-weight: 500;
       }
 
+      .introduction {
+        margin: 0 0 10px;
+        color: #b7b9af;
+        font-size: 10px;
+        line-height: 1.45;
+      }
+
+      .introduction p {
+        margin: 0 0 8px;
+      }
+
+      .introduction ul {
+        margin: 0;
+        padding-left: 14px;
+      }
+
+      .introduction li + li {
+        margin-top: 6px;
+      }
+
       fieldset {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -167,6 +187,15 @@
     <aside class="controls" aria-label="Generation settings">
     <p class="eyebrow">Generative study / 3D</p>
       <h1>LIITH</h1>
+      <section class="introduction" aria-label="About LIITH">
+        <p>LIITH extends the exploration initiated with HIVAA* by offering a new level of control. The user can guide the generative process by choosing a combination of an initial configuration (pattern), a rule inspired by cellular automata, and a color palette. The resulting structure oscillates between intention and chance.</p>
+        <p>Here, matter gives way to algorithms, and urbanism detaches itself from the territory. Without a defined function, these structures exist in a floating state, awaiting use, occupants, or meaning.</p>
+        <p>Perhaps these "algoliths" are suited for yet latent uses. In this abstract space, architecture is no longer a frame, but a hypothesis.</p>
+        <ul>
+          <li>HIVAA is a generative project minted on Highlight.xyz in March 2024</li>
+          <li>Some combinations (grid/rules/size) may not produce interesting or quite distinct results, I encourage you to explore other options.</li>
+        </ul>
+      </section>
       <fieldset>
         <label for="pattern_id">Initial pattern
           <select id="pattern_id"></select>

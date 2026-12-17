@@ -3,6 +3,14 @@ import * as THREE from "./build/three.module.js";
 function forEachTriangle(scene, callback) {
   scene.updateMatrixWorld(true);
 
+  const instanceMatrix = new THREE.Matrix4();
+  const matrix = new THREE.Matrix4();
+  const vertices = [
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+  ];
+
   scene.children.forEach((child) => {
     if (!child.isMesh && !child.isInstancedMesh) return;
 
@@ -17,22 +25,23 @@ function forEachTriangle(scene, callback) {
     const instanceCount = child.isInstancedMesh ? child.count : 1;
 
     for (let instance = 0; instance < instanceCount; instance++) {
-      const matrix = child.matrixWorld.clone();
       if (child.isInstancedMesh) {
-        const instanceMatrix = new THREE.Matrix4();
         child.getMatrixAt(instance, instanceMatrix);
-        matrix.multiply(instanceMatrix);
+        if (instanceMatrix.determinant() === 0) continue;
+        matrix.copy(child.matrixWorld).multiply(instanceMatrix);
+      } else {
+        matrix.copy(child.matrixWorld);
       }
 
       for (let triangle = 0; triangle < triangleCount; triangle++) {
         const offset = triangle * 3;
-        const vertices = [0, 1, 2].map((vertex) => {
+        for (let vertex = 0; vertex < 3; vertex++) {
           const index = indices ? indices[offset + vertex] : offset + vertex;
-          return new THREE.Vector3()
+          vertices[vertex]
             .fromBufferAttribute(positions, index)
             .applyMatrix4(matrix);
-        });
-        callback(vertices);
+        }
+        callback(vertices[0], vertices[1], vertices[2]);
       }
     }
   });
@@ -41,16 +50,24 @@ function forEachTriangle(scene, callback) {
 export function downloadOBJ(scene, renderer, camera, featureName) {
   renderer.render(scene, camera);
   const lines = ["o LIITH"];
-  let vertexOffset = 1;
+  const vertexIndices = new Map();
+  let vertexOffset = 0;
 
-  forEachTriangle(scene, (vertices) => {
-    vertices.forEach((vertex) => {
+  function getVertexIndex(vertex) {
+    const key = `${vertex.x},${vertex.y},${vertex.z}`;
+    let index = vertexIndices.get(key);
+    if (index === undefined) {
+      index = ++vertexOffset;
+      vertexIndices.set(key, index);
       lines.push(`v ${vertex.x} ${vertex.y} ${vertex.z}`);
-    });
+    }
+    return index;
+  }
+
+  forEachTriangle(scene, (first, second, third) => {
     lines.push(
-      `f ${vertexOffset} ${vertexOffset + 1} ${vertexOffset + 2}`
+      `f ${getVertexIndex(first)} ${getVertexIndex(second)} ${getVertexIndex(third)}`
     );
-    vertexOffset += 3;
   });
 
   downloadText(lines.join("\n"), `${featureName}.obj`, "text/plain");
@@ -58,31 +75,58 @@ export function downloadOBJ(scene, renderer, camera, featureName) {
 
 export function downloadSTL(scene, renderer, camera, featureName) {
   renderer.render(scene, camera);
-  const lines = [`solid ${featureName}`];
-
-  forEachTriangle(scene, ([first, second, third]) => {
-    const normal = second
-      .clone()
-      .sub(first)
-      .cross(third.clone().sub(first))
-      .normalize();
-    lines.push(`  facet normal ${normal.x} ${normal.y} ${normal.z}`);
-    lines.push("    outer loop");
-    [first, second, third].forEach((vertex) => {
-      lines.push(`      vertex ${vertex.x} ${vertex.y} ${vertex.z}`);
-    });
-    lines.push("    endloop", "  endfacet");
+  let triangleCount = 0;
+  forEachTriangle(scene, () => {
+    triangleCount++;
   });
 
-  lines.push(`endsolid ${featureName}`);
-  downloadText(lines.join("\n"), `${featureName}.stl`, "model/stl");
+  if (triangleCount > 0xffffffff) {
+    throw new RangeError("STL export exceeds the binary triangle limit.");
+  }
+
+  const buffer = new ArrayBuffer(84 + triangleCount * 50);
+  const bytes = new Uint8Array(buffer);
+  const header = new TextEncoder().encode(`LIITH ${featureName}`);
+  bytes.set(header.subarray(0, 80));
+
+  const view = new DataView(buffer);
+  view.setUint32(80, triangleCount, true);
+  let offset = 84;
+  const edge1 = new THREE.Vector3();
+  const edge2 = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+
+  function writeFloat(value) {
+    view.setFloat32(offset, value, true);
+    offset += 4;
+  }
+
+  forEachTriangle(scene, (first, second, third) => {
+    normal
+      .subVectors(second, first)
+      .cross(edge1.subVectors(third, first))
+      .normalize();
+    [normal, first, second, third].forEach((vector) => {
+      writeFloat(vector.x);
+      writeFloat(vector.y);
+      writeFloat(vector.z);
+    });
+    view.setUint16(offset, 0, true);
+    offset += 2;
+  });
+
+  downloadBlob(new Blob([buffer], { type: "model/stl" }), `${featureName}.stl`);
 }
 
 function downloadText(content, filename, type) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  downloadBlob(new Blob([content], { type }), filename);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

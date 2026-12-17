@@ -478,8 +478,11 @@ function genererAutomateCellulaire(explicitGrid, generations, rule, colors, geom
     material,
     maxInstances
   );
+  instancedMesh.count = 0;
+  instancedMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
   scene.add(instancedMesh);
 
+  let activeInstanceCount = 0;
   let lastTime = 0;
 
   function renderNextGeneration(time) {
@@ -487,28 +490,20 @@ function genererAutomateCellulaire(explicitGrid, generations, rule, colors, geom
       if (currentGenerationIndex < generations) {
         const generation = ca[currentGenerationIndex];
 
-        let instanceId =
-          currentGenerationIndex * explicitGrid.length * explicitGrid[0].length;
-
         generation.forEach((row, x) => {
           row.forEach((cell, z) => {
+            if (cell !== 1) return;
+
             const positionX = x * lengthExtrusA - offsetX;
             const positionZ = z * widthExtrusA - offsetZ;
             const positionY = currentGenerationIndex * highExtrusA;
 
-            if (cell === 1) {
-              matrix.makeTranslation(positionX, positionY, positionZ);
-              instancedMesh.setMatrixAt(instanceId++, matrix);
-              instancedMesh.instanceMatrix.needsUpdate = true;
-              instancedMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-            } else {
-              matrix.makeScale(0, 0, 0);
-              instancedMesh.setMatrixAt(instanceId++, matrix);
-              instancedMesh.instanceMatrix.needsUpdate = true;
-              instancedMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-            }
+            matrix.makeTranslation(positionX, positionY, positionZ);
+            instancedMesh.setMatrixAt(activeInstanceCount++, matrix);
           });
         });
+        instancedMesh.count = activeInstanceCount;
+        instancedMesh.instanceMatrix.needsUpdate = true;
 
         currentGenerationIndex++;
         lastTime = time;
